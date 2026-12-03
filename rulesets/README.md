@@ -63,8 +63,12 @@ Only `component-test-framework` requires `risk-gate`, and only from trial week 3
 together with `mode: enforce` in its caller (component-test-framework#77). `secure-repo` and
 `joule-genie` are recorded-only: they never require it.
 
-In enforce mode the `risk-gate` check fails on a human-lane PR whose deterministic tier is 2,
-until the attestation label is on the PR. Tiers 0 and 1 and the bot lanes pass as before.
+In enforce mode the `risk-gate` check fails on any PR whose deterministic tier is 2, until the
+attestation label is on the PR. That includes the bot lane: a Renovate PR that touches
+`.github/workflows/**` gets the `control_file` floor and is held (9 of 21 Renovate PRs between
+12 Nov and 3 Dec), so action and risk-gate pin bumps need the label before automerge can land
+them. Release-please PRs get the `tier2_path_waived` floor instead (FINCH-561,
+component-test-framework#148) as long as they only bump versions.
 
 ### Releasing a held PR (normal path)
 
@@ -96,10 +100,13 @@ publishes nothing on forks, so the required check never reports).
 
   Comment on FINCH-529 with the PR number and why. Each use counts against the trial.
 
-### Switch-on (1 Dec 2026)
+### Switch-on (3 Dec 2026)
+
+`mode: enforce` landed early, in component-test-framework#77 on 12 Nov; until this change the
+failing check was not required, so it did not hold anything.
 
 1. Merge this repo's change that adds `risk-gate` to `component-test-framework.json`.
-2. Mark component-test-framework#77 ready, merge it once green.
+2. Confirm the caller pins risk-gate at 68020e7 or later (component-test-framework#147).
 3. `rulesets/apply.sh --apply --enforcement active component-test-framework`, then the dry
    run again: it must print `unchanged`.
 4. Open a deliberately risky test PR (a tier 2 floor path, e.g. the workflow directory) and
