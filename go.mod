@@ -1,6 +1,6 @@
 module github.com/bearingsoftware/risk-gate
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/anthropics/anthropic-sdk-go/v2 v2.9.0
