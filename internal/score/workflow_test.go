@@ -69,6 +69,12 @@ func TestWorkflowMinorOnly(t *testing.T) {
 		{"services GITHUB_TOKEN creds, permissions NOT declared fails closed (default token may be write)", svcCreds("", "${{ secrets.GITHUB_TOKEN }}", ""), svcCreds("", "${{ secrets.GITHUB_TOKEN }}", "      - run: x\n"), false},
 		{"services PAT creds", svcCreds("permissions:\n  contents: read\n", "${{ secrets.GHCR_PAT }}", ""), svcCreds("permissions:\n  contents: read\n", "${{ secrets.GHCR_PAT }}", "      - run: x\n"), false},
 		{"services GITHUB_TOKEN creds, packages write", svcCreds("permissions:\n  packages: write\n", "${{ secrets.GITHUB_TOKEN }}", ""), svcCreds("permissions:\n  packages: write\n", "${{ secrets.GITHUB_TOKEN }}", "      - run: x\n"), false},
+		{"creds extra key", "permissions:\n  contents: read\n" + withJob(plainJob(""), svcCredsBlock("${{ github.actor }}", "${{ secrets.GITHUB_TOKEN }}", "        extra: x\n")), "permissions:\n  contents: read\n" + withJob(plainJob("      - run: x\n"), svcCredsBlock("${{ github.actor }}", "${{ secrets.GITHUB_TOKEN }}", "        extra: x\n")), false},
+		{"creds username from needs", svcCredsU("${{ needs.a.outputs.u }}", ""), svcCredsU("${{ needs.a.outputs.u }}", "      - run: x\n"), false},
+		{"creds literal username", svcCredsU("bot", ""), svcCredsU("bot", "      - run: x\n"), true},
+		{"services not a map", withJob(plainJob(""), "services: ${{ fromJSON(vars.S) }}\n"), withJob(plainJob("      - run: x\n"), "services: ${{ fromJSON(vars.S) }}\n"), false},
+		{"container not a map", withJob(plainJob(""), "container: ubuntu:22.04\n"), withJob(plainJob("      - run: x\n"), "container: ubuntu:22.04\n"), false},
+		{"workflow write with job permissions empty", "permissions:\n  contents: write\n" + withJob(plainJob(""), "permissions: {}\n"), "permissions:\n  contents: write\n" + withJob(plainJob("      - run: x\n"), "permissions: {}\n"), false},
 		{"run change with expression", stepWF("a", "", "K: v"), stepWF("echo ${{ github.sha }}", "", "K: v"), false},
 		{"run with secrets", wfBase, wfBase + "      - run: echo ${{ secrets.X }}\n", false},
 		{"run with event field", wfBase, wfBase + "      - run: echo \"${{ github.event.pull_request.title }}\"\n", false},
@@ -219,6 +225,9 @@ func TestEnvExprSafe(t *testing.T) {
 		{"${{ secrets.X }}", false},
 		{"${{ env }}", false},
 		{"${{ unclosed", false},
+		{"${{ '}}' && needs.a.outputs.t }}", false},
+		{"${{ 'it''s }}' && vars.X }}", true},
+		{"${{ 'unterminated }}", false},
 		{"${{ format('secrets') }}", true},
 	}
 	for _, tc := range cases {
@@ -236,4 +245,12 @@ func TestEnvExprSafe(t *testing.T) {
 
 func svcCreds(perms, password, steps string) string {
 	return perms + withJob(plainJob(steps), "services:\n      db:\n        image: i\n        credentials:\n          username: ${{ github.actor }}\n          password: "+password+"\n")
+}
+
+func svcCredsBlock(user, pass, extra string) string {
+	return "services:\n      db:\n        image: i\n        credentials:\n          username: " + user + "\n          password: " + pass + "\n" + strings.ReplaceAll(extra, "        extra", "          extra")
+}
+
+func svcCredsU(user, steps string) string {
+	return "permissions:\n  contents: read\n" + withJob(plainJob(steps), svcCredsBlock(user, "${{ secrets.GITHUB_TOKEN }}", ""))
 }

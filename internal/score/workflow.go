@@ -233,7 +233,6 @@ func grantsWrite(perm any) bool {
 }
 
 var (
-	exprBlock  = regexp.MustCompile(`(?s)\$\{\{(.*?)\}\}`)
 	exprString = regexp.MustCompile(`'(?:[^']|'')*'`)
 	exprIdent  = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_-]*`)
 	safeCtx    = map[string]bool{"vars": true, "job": true, "runner": true, "matrix": true, "strategy": true, "env": true, "inputs": true, "github": true}
@@ -249,15 +248,27 @@ func exprsSafe(v string) bool {
 		if i < 0 {
 			return true
 		}
-		loc := exprBlock.FindStringSubmatchIndex(rest[i:])
-		if loc == nil {
+		body, end, ok := exprBody(rest[i+3:])
+		if !ok || !exprSafe(body) {
 			return false
 		}
-		if !exprSafe(rest[i+loc[2] : i+loc[3]]) {
-			return false
-		}
-		rest = rest[i+loc[1]:]
+		rest = rest[i+3+end:]
 	}
+}
+
+// exprBody returns the text up to the first "}}" outside a single-quoted literal (” escapes a
+// quote) and the offset just past it. An unterminated quote or expression reports false.
+func exprBody(s string) (string, int, bool) {
+	inQuote := false
+	for i := 0; i < len(s); i++ {
+		switch {
+		case s[i] == '\'':
+			inQuote = !inQuote
+		case !inQuote && strings.HasPrefix(s[i:], "}}"):
+			return s[:i], i + 2, true
+		}
+	}
+	return "", 0, false
 }
 
 func exprSafe(e string) bool {
