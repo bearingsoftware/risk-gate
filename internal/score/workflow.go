@@ -73,7 +73,7 @@ func normaliseSteps(steps []any, scopeSecret bool) []any {
 		delete(step, "name")
 		// A changed run body is test-code risk unless a secret is in scope to exfiltrate.
 		if run, ok := step["run"].(string); ok && !scopeSecret && !strings.Contains(run, "${{") &&
-			!mentionsSecret(step["env"]) && !mentionsSecret(step["with"]) {
+			!mentionsSecret(step["env"]) && !mentionsSecret(step["with"]) && !passesToken(step["with"]) {
 			step["run"] = ""
 		}
 		if uses, _ := step["uses"].(string); strings.HasPrefix(uses, "jdx/mise-action@") {
@@ -117,5 +117,16 @@ func mentionsSecret(v any) bool {
 		return true
 	}
 	l := strings.ToLower(string(b))
-	return strings.Contains(l, "secrets.") || strings.Contains(l, "secrets[") || strings.Contains(l, "github.token")
+	return secretsWord.MatchString(l) || strings.Contains(l, "github.token")
+}
+
+var secretsWord = regexp.MustCompile(`\bsecrets\b`)
+
+func passesToken(with any) bool {
+	m, ok := with.(map[string]any)
+	if !ok {
+		return false
+	}
+	_, has := m["token"]
+	return has
 }
