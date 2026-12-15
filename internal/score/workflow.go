@@ -184,7 +184,7 @@ func envSensitive(env any) bool {
 		return true
 	}
 	for _, v := range m {
-		if str, ok := v.(string); ok && strings.Contains(str, "${{") {
+		if str, ok := v.(string); ok && !exprsSafe(str) {
 			return true
 		}
 		if _, ok := v.(map[string]any); ok {
@@ -207,6 +207,62 @@ func grantsWrite(perm any) bool {
 			}
 		}
 		return false
+	}
+	return true
+}
+
+var (
+	exprBlock  = regexp.MustCompile(`(?s)\$\{\{(.*?)\}\}`)
+	exprString = regexp.MustCompile(`'(?:[^']|'')*'`)
+	exprIdent  = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_-]*`)
+	safeCtx    = map[string]bool{"vars": true, "job": true, "runner": true, "matrix": true, "strategy": true, "env": true, "inputs": true, "github": true}
+	safeFunc   = map[string]bool{"format": true, "contains": true, "startsWith": true, "endsWith": true, "join": true, "toJSON": true, "fromJSON": true, "hashFiles": true}
+)
+
+// exprsSafe reports whether every ${{ }} expression in v uses only allowlisted contexts, each
+// followed by a property, and allowlisted functions. Text with no expression is safe.
+func exprsSafe(v string) bool {
+	rest := v
+	for {
+		i := strings.Index(rest, "${{")
+		if i < 0 {
+			return true
+		}
+		loc := exprBlock.FindStringSubmatchIndex(rest[i:])
+		if loc == nil {
+			return false
+		}
+		if !exprSafe(rest[i+loc[2] : i+loc[3]]) {
+			return false
+		}
+		rest = rest[i+loc[1]:]
+	}
+}
+
+func exprSafe(e string) bool {
+	e = exprString.ReplaceAllString(e, "''")
+	for _, m := range exprIdent.FindAllStringIndex(e, -1) {
+		if m[0] > 0 && e[m[0]-1] == '.' {
+			continue
+		}
+		id, after := e[m[0]:m[1]], strings.TrimLeft(e[m[1]:], " \t")
+		switch {
+		case id == "true" || id == "false" || id == "null":
+		case safeFunc[id]:
+			if !strings.HasPrefix(after, "(") {
+				return false
+			}
+		case safeCtx[id]:
+			if !strings.HasPrefix(after, ".") {
+				return false
+			}
+			name := exprIdent.FindString(after[1:])
+			if name == "" || !strings.HasPrefix(after[1:], name) || (id == "github" && name == "token") {
+				return false
+			}
+		default:
+			return false
+		}
 	}
 	return true
 }

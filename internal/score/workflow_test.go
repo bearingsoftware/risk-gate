@@ -54,12 +54,16 @@ func TestWorkflowMinorOnly(t *testing.T) {
 		{"permissions write-all", "permissions: write-all\n" + plainJob(""), "permissions: write-all\n" + plainJob("      - run: x\n"), false},
 		{"environment prod", withJob(plainJob(""), "environment: prod\n"), withJob(plainJob("      - run: x\n"), "environment: prod\n"), false},
 		{"permissions read ok", "permissions:\n  contents: read\n" + plainJob(""), "permissions:\n  contents: read\n" + plainJob("      - run: x\n"), true},
-		{"dynamic job env", withJob(plainJob(""), "env:\n      X: ${{ github.ref }}\n"), withJob(plainJob("      - run: x\n"), "env:\n      X: ${{ github.ref }}\n"), false},
+		{"dynamic job env", withJob(plainJob(""), "env:\n      X: ${{ needs.a.outputs.x }}\n"), withJob(plainJob("      - run: x\n"), "env:\n      X: ${{ needs.a.outputs.x }}\n"), false},
 		{"expression env", withJob(plainJob(""), "env: ${{ fromJSON(vars.E) }}\n"), withJob(plainJob("      - run: x\n"), "env: ${{ fromJSON(vars.E) }}\n"), false},
 		{"job secrets inherit", withJob(plainJob(""), "secrets: inherit\n"), withJob(plainJob("      - run: x\n"), "secrets: inherit\n"), false},
 		{"container credentials", withJob(plainJob(""), "container:\n      image: i\n      credentials:\n        username: u\n"), withJob(plainJob("      - run: x\n"), "container:\n      image: i\n      credentials:\n        username: u\n"), false},
 		{"service credentials", withJob(plainJob(""), "services:\n      db:\n        image: i\n        credentials:\n          username: u\n"), withJob(plainJob("      - run: x\n"), "services:\n      db:\n        image: i\n        credentials:\n          username: u\n"), false},
 		{"multi-document", plainJob(""), plainJob("") + "---\non: push\n", false},
+		{"env vars", withJob(plainJob(""), "env:\n      X: ${{ vars.X }}\n"), withJob(plainJob("      - run: x\n"), "env:\n      X: ${{ vars.X }}\n"), true},
+		{"env job services id", withJob(plainJob(""), "env:\n      X: ${{ job.services.pg.id }}\n"), withJob(plainJob("      - run: x\n"), "env:\n      X: ${{ job.services.pg.id }}\n"), true},
+		{"env format github.sha", withJob(plainJob(""), "env:\n      X: ${{ format('{0}-x', github.sha) }}\n"), withJob(plainJob("      - run: x\n"), "env:\n      X: ${{ format('{0}-x', github.sha) }}\n"), true},
+		{"env matrix", withJob(plainJob(""), "env:\n      X: ${{ matrix.go }}\n"), withJob(plainJob("      - run: x\n"), "env:\n      X: ${{ matrix.go }}\n"), true},
 		{"run change with expression", stepWF("a", "", "K: v"), stepWF("echo ${{ github.sha }}", "", "K: v"), false},
 		{"run with secrets", wfBase, wfBase + "      - run: echo ${{ secrets.X }}\n", false},
 		{"run with event field", wfBase, wfBase + "      - run: echo \"${{ github.event.pull_request.title }}\"\n", false},
@@ -189,4 +193,38 @@ func withJob(wf, keys string) string {
 
 func secJob(steps string) string {
 	return withJob(plainJob("      - run: make\n"+steps), "env:\n      T: ${{ secrets.DEPLOY }}\n")
+}
+
+func TestEnvExprSafe(t *testing.T) {
+	cases := []struct {
+		expr string
+		want bool
+	}{
+		{"${{ vars.X }}", true},
+		{"${{ job.services.pg.id }}", true},
+		{"${{ format('{0}-x', github.sha) }}", true},
+		{"${{ matrix.go }}", true},
+		{"a-${{ vars.A }}-${{ runner.os }}", true},
+		{"plain", true},
+		{"${{ toJSON(github) }}", false},
+		{"${{ github.token }}", false},
+		{"${{ github['token'] }}", false},
+		{"${{ needs.a.outputs.e }}", false},
+		{"${{ fromJSON(steps.x.outputs.y) }}", false},
+		{"${{ secrets.X }}", false},
+		{"${{ env }}", false},
+		{"${{ unclosed", false},
+		{"${{ format('secrets') }}", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.expr, func(t *testing.T) {
+			if got := exprsSafe(tc.expr); got != tc.want {
+				t.Fatalf("exprsSafe = %v, want %v", got, tc.want)
+			}
+		})
+	}
+	// The secret-word check on the whole env keeps the string-literal case sensitive.
+	if !envSensitive(map[string]any{"X": "${{ format('secrets') }}"}) {
+		t.Fatal("format('secrets') env must stay sensitive via the word check")
+	}
 }
