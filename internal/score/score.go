@@ -32,6 +32,8 @@ type Input struct {
 	FileListIncomplete bool
 	// ReleaseCommitsVerified is set by the caller once every PR commit is authored by release.author.
 	ReleaseCommitsVerified bool
+	// WorkflowMinor marks workflow files whose edit WorkflowMinorOnly accepted, keyed by path.
+	WorkflowMinor map[string]bool
 
 	SastNewHigh          *int
 	CoverageDelta        *float64
@@ -215,7 +217,7 @@ func Evaluate(in Input) Result {
 		Files:  make([]decision.File, 0, len(in.Files)),
 	}
 	dirs := map[string]bool{}
-	var tier2Path, control, manifest, floorManifest, waived string
+	var tier2Path, control, manifest, floorManifest, waived, minorWorkflow string
 	allTier0OrManifest := len(in.Files) > 0
 	allTier0 := len(in.Files) > 0
 
@@ -236,7 +238,15 @@ func Evaluate(in Input) Result {
 		if in.AuthorBot && cfg.IsBotAuthor(in.Author) && isManifest(f.Path) && tier != 2 {
 			tier = 0
 		}
-		ctrl := isControl(f.Path) || (f.PreviousPath != "" && isControl(f.PreviousPath))
+		minor := in.WorkflowMinor[f.Path] && !in.FileListIncomplete && WorkflowMinorCandidate(f)
+		if minor {
+			tier = cfg.DefaultTier
+			if minorWorkflow != "" {
+				minorWorkflow += ", "
+			}
+			minorWorkflow += f.Path
+		}
+		ctrl := !minor && (isControl(f.Path) || (f.PreviousPath != "" && isControl(f.PreviousPath)))
 		if ctrl {
 			tier = 2
 			if control == "" {
@@ -312,6 +322,9 @@ func Evaluate(in Input) Result {
 	}
 	if waived != "" {
 		floor("tier2_path_waived", 0, "release-only diff by "+in.Author+": "+waived)
+	}
+	if minorWorkflow != "" {
+		floor("workflow_minor_edit", 0, minorWorkflow)
 	}
 	if control != "" {
 		floor("control_file", 2, control)
