@@ -2,6 +2,8 @@ package score
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"reflect"
 	"regexp"
 	"strings"
@@ -40,17 +42,22 @@ func WorkflowMinorOnly(base, head []byte) (bool, string) {
 }
 
 func normaliseWorkflow(data []byte) (any, error) {
+	dec := yaml.NewDecoder(bytes.NewReader(data))
 	var doc any
-	if err := yaml.Unmarshal(data, &doc); err != nil {
+	if err := dec.Decode(&doc); err != nil {
 		return nil, err
 	}
+	var extra any
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		return nil, errors.New("not exactly one yaml document")
+	}
 	if m, ok := doc.(map[string]any); ok {
-		wfSecret := mentionsSecret(m["env"])
+		wfSensitive := envSensitive(m["env"]) || grantsWrite(m["permissions"])
 		if jobs, ok := m["jobs"].(map[string]any); ok {
 			for _, j := range jobs {
 				if job, ok := j.(map[string]any); ok {
 					if steps, ok := job["steps"].([]any); ok {
-						job["steps"] = normaliseSteps(steps, wfSecret || mentionsSecret(job["env"]))
+						job["steps"] = normaliseSteps(steps, wfSensitive || jobSensitive(job))
 					}
 				}
 			}
@@ -59,7 +66,7 @@ func normaliseWorkflow(data []byte) (any, error) {
 	return doc, nil
 }
 
-func normaliseSteps(steps []any, scopeSecret bool) []any {
+func normaliseSteps(steps []any, sensitive bool) []any {
 	out := []any{}
 	for _, s := range steps {
 		step, ok := s.(map[string]any)
@@ -67,12 +74,12 @@ func normaliseSteps(steps []any, scopeSecret bool) []any {
 			out = append(out, s)
 			continue
 		}
-		if isPlainRunStep(step) {
+		if !sensitive && isPlainRunStep(step) {
 			continue
 		}
 		delete(step, "name")
 		// A changed run body is test-code risk unless a secret is in scope to exfiltrate.
-		if run, ok := step["run"].(string); ok && !scopeSecret && !strings.Contains(run, "${{") &&
+		if run, ok := step["run"].(string); ok && !sensitive && !strings.Contains(run, "${{") &&
 			!mentionsSecret(step["env"]) && !mentionsSecret(step["with"]) && !passesToken(step["with"]) {
 			step["run"] = ""
 		}
@@ -129,4 +136,77 @@ func passesToken(with any) bool {
 	}
 	_, has := m["token"]
 	return has
+}
+
+// jobSensitive reports a job where run bodies are not free: secrets, dynamic env, write
+// permissions, deployment environments, or registry credentials may be in reach.
+func jobSensitive(job map[string]any) bool {
+	if envSensitive(job["env"]) || grantsWrite(job["permissions"]) {
+		return true
+	}
+	if _, ok := job["environment"]; ok {
+		return true
+	}
+	if _, ok := job["secrets"]; ok {
+		return true
+	}
+	if hasCredentials(job["container"]) {
+		return true
+	}
+	if svcs, ok := job["services"].(map[string]any); ok {
+		for _, sv := range svcs {
+			if hasCredentials(sv) {
+				return true
+			}
+		}
+	} else if job["services"] != nil {
+		return true
+	}
+	return false
+}
+
+func hasCredentials(v any) bool {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return v != nil
+	}
+	_, has := m["credentials"]
+	return has
+}
+
+// envSensitive is true for env that mentions a secret, is an expression, or has a non-literal value.
+func envSensitive(env any) bool {
+	if env == nil {
+		return false
+	}
+	m, ok := env.(map[string]any)
+	if !ok || mentionsSecret(env) {
+		return true
+	}
+	for _, v := range m {
+		if str, ok := v.(string); ok && strings.Contains(str, "${{") {
+			return true
+		}
+		if _, ok := v.(map[string]any); ok {
+			return true
+		}
+	}
+	return false
+}
+
+func grantsWrite(perm any) bool {
+	switch p := perm.(type) {
+	case nil:
+		return false
+	case string:
+		return p == "write-all" || p == "write"
+	case map[string]any:
+		for _, v := range p {
+			if str, ok := v.(string); !ok || str == "write" || str == "write-all" {
+				return true
+			}
+		}
+		return false
+	}
+	return true
 }
