@@ -549,3 +549,28 @@ func (c *Client) CheckRuns(ctx context.Context, sha, name string) ([]CheckRunInf
 	}
 	return all, nil
 }
+
+// MaxFileBytes caps a raw file fetched with FileAt.
+const MaxFileBytes = 256 << 10
+
+// FileAt returns one file's raw bytes at a commit. It is data only; nothing is checked out.
+func (c *Client) FileAt(ctx context.Context, path, sha string) ([]byte, error) {
+	segs := strings.Split(path, "/")
+	for i, s := range segs {
+		segs[i] = url.PathEscape(s)
+	}
+	p := fmt.Sprintf("/repos/%s/contents/%s?ref=%s", c.Repo, strings.Join(segs, "/"), url.QueryEscape(sha))
+	var data []byte
+	err := c.doAccept(ctx, http.MethodGet, p, "application/vnd.github.raw+json", nil, func(r io.Reader) error {
+		b, err := io.ReadAll(io.LimitReader(r, MaxFileBytes+1))
+		if err != nil {
+			return err
+		}
+		if len(b) > MaxFileBytes {
+			return fmt.Errorf("file exceeds %d bytes", MaxFileBytes)
+		}
+		data = b
+		return nil
+	})
+	return data, err
+}

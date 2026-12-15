@@ -15,7 +15,7 @@
   },
   "mode": "enforce",
   "scorer": {
-    "version": "0.1.0",
+    "version": "0.2.0",
     "weights_version": "1",
     "weights_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
   },
