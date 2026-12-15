@@ -57,7 +57,7 @@ func normaliseWorkflow(data []byte) (any, error) {
 			for _, j := range jobs {
 				if job, ok := j.(map[string]any); ok {
 					if steps, ok := job["steps"].([]any); ok {
-						job["steps"] = normaliseSteps(steps, wfSensitive || jobSensitive(job))
+						job["steps"] = normaliseSteps(steps, wfSensitive || jobSensitive(job, m["permissions"] != nil))
 					}
 				}
 			}
@@ -140,7 +140,8 @@ func passesToken(with any) bool {
 
 // jobSensitive reports a job where run bodies are not free: secrets, dynamic env, write
 // permissions, deployment environments, or registry credentials may be in reach.
-func jobSensitive(job map[string]any) bool {
+func jobSensitive(job map[string]any, wfPerms bool) bool {
+	explicitPerms := wfPerms || job["permissions"] != nil
 	if envSensitive(job["env"]) || grantsWrite(job["permissions"]) {
 		return true
 	}
@@ -150,12 +151,12 @@ func jobSensitive(job map[string]any) bool {
 	if _, ok := job["secrets"]; ok {
 		return true
 	}
-	if hasCredentials(job["container"]) {
+	if hasCredentials(job["container"], explicitPerms) {
 		return true
 	}
 	if svcs, ok := job["services"].(map[string]any); ok {
 		for _, sv := range svcs {
-			if hasCredentials(sv) {
+			if hasCredentials(sv, explicitPerms) {
 				return true
 			}
 		}
@@ -165,14 +166,34 @@ func jobSensitive(job map[string]any) bool {
 	return false
 }
 
-func hasCredentials(v any) bool {
+// hasCredentials reports registry credentials that keep a job sensitive. The one exemption is the
+// runner-side image pull with a read-only job token: it needs explicit permissions with no write
+// (callers have already rejected write), a literal or github.actor username and a GITHUB_TOKEN password.
+func hasCredentials(v any, explicitPerms bool) bool {
 	m, ok := v.(map[string]any)
 	if !ok {
 		return v != nil
 	}
-	_, has := m["credentials"]
-	return has
+	creds, has := m["credentials"]
+	if !has {
+		return false
+	}
+	c, ok := creds.(map[string]any)
+	if !ok || !explicitPerms || len(c) != 2 {
+		return true
+	}
+	user, ok1 := c["username"].(string)
+	pass, ok2 := c["password"].(string)
+	if !ok1 || !ok2 || !(actorExpr.MatchString(user) || !strings.Contains(user, "${{")) {
+		return true
+	}
+	return !tokenExpr.MatchString(pass)
 }
+
+var (
+	actorExpr = regexp.MustCompile(`^\$\{\{\s*github\.actor\s*\}\}$`)
+	tokenExpr = regexp.MustCompile(`^\$\{\{\s*(secrets\.GITHUB_TOKEN|github\.token)\s*\}\}$`)
+)
 
 // envSensitive is true for env that mentions a secret, is an expression, or has a non-literal value.
 func envSensitive(env any) bool {

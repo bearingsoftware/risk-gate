@@ -64,6 +64,11 @@ func TestWorkflowMinorOnly(t *testing.T) {
 		{"env job services id", withJob(plainJob(""), "env:\n      X: ${{ job.services.pg.id }}\n"), withJob(plainJob("      - run: x\n"), "env:\n      X: ${{ job.services.pg.id }}\n"), true},
 		{"env format github.sha", withJob(plainJob(""), "env:\n      X: ${{ format('{0}-x', github.sha) }}\n"), withJob(plainJob("      - run: x\n"), "env:\n      X: ${{ format('{0}-x', github.sha) }}\n"), true},
 		{"env matrix", withJob(plainJob(""), "env:\n      X: ${{ matrix.go }}\n"), withJob(plainJob("      - run: x\n"), "env:\n      X: ${{ matrix.go }}\n"), true},
+		{"services GITHUB_TOKEN creds, explicit read permissions", svcCreds("permissions:\n  contents: read\n", "${{ secrets.GITHUB_TOKEN }}", ""), svcCreds("permissions:\n  contents: read\n", "${{ secrets.GITHUB_TOKEN }}", "      - run: x\n"), true},
+		{"services github.token creds, explicit read permissions", svcCreds("permissions:\n  contents: read\n", "${{ github.token }}", ""), svcCreds("permissions:\n  contents: read\n", "${{ github.token }}", "      - run: x\n"), true},
+		{"services GITHUB_TOKEN creds, permissions NOT declared fails closed (default token may be write)", svcCreds("", "${{ secrets.GITHUB_TOKEN }}", ""), svcCreds("", "${{ secrets.GITHUB_TOKEN }}", "      - run: x\n"), false},
+		{"services PAT creds", svcCreds("permissions:\n  contents: read\n", "${{ secrets.GHCR_PAT }}", ""), svcCreds("permissions:\n  contents: read\n", "${{ secrets.GHCR_PAT }}", "      - run: x\n"), false},
+		{"services GITHUB_TOKEN creds, packages write", svcCreds("permissions:\n  packages: write\n", "${{ secrets.GITHUB_TOKEN }}", ""), svcCreds("permissions:\n  packages: write\n", "${{ secrets.GITHUB_TOKEN }}", "      - run: x\n"), false},
 		{"run change with expression", stepWF("a", "", "K: v"), stepWF("echo ${{ github.sha }}", "", "K: v"), false},
 		{"run with secrets", wfBase, wfBase + "      - run: echo ${{ secrets.X }}\n", false},
 		{"run with event field", wfBase, wfBase + "      - run: echo \"${{ github.event.pull_request.title }}\"\n", false},
@@ -227,4 +232,8 @@ func TestEnvExprSafe(t *testing.T) {
 	if !envSensitive(map[string]any{"X": "${{ format('secrets') }}"}) {
 		t.Fatal("format('secrets') env must stay sensitive via the word check")
 	}
+}
+
+func svcCreds(perms, password, steps string) string {
+	return perms + withJob(plainJob(steps), "services:\n      db:\n        image: i\n        credentials:\n          username: ${{ github.actor }}\n          password: "+password+"\n")
 }
