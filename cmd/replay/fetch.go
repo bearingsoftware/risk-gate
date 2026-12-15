@@ -46,7 +46,15 @@ type prRec struct {
 
 type prDetail struct {
 	ChangedFiles int `json:"changed_files"`
+	Base         struct {
+		SHA string `json:"sha"`
+	} `json:"base"`
+	Head struct {
+		SHA string `json:"sha"`
+	} `json:"head"`
 }
+
+const maxContentBytes = 256 << 10
 
 type fileRec struct {
 	Filename         string `json:"filename"`
@@ -126,6 +134,17 @@ func (c *client) tiersFile(repo, ref string) ([]byte, error) {
 	return cachedBytes(c.repoFile(repo, "review-tiers-"+safe(ref)+".yml"), func() ([]byte, error) {
 		return c.gh(c.apiPath(repo, "contents/.github/review-tiers.yml")+"?ref="+url.QueryEscape(ref),
 			"-H", "Accept: application/vnd.github.raw")
+	})
+}
+
+// contentsAt returns a file's raw bytes at a commit; data only, nothing is checked out.
+func (c *client) contentsAt(repo, rel, sha string) ([]byte, error) {
+	return cachedBytes(c.repoFile(repo, "contents/"+sha+"/"+safe(rel)), func() ([]byte, error) {
+		b, err := c.gh(c.apiPath(repo, "contents/"+rel)+"?ref="+url.QueryEscape(sha), "-H", "Accept: application/vnd.github.raw")
+		if err == nil && len(b) > maxContentBytes {
+			return nil, fmt.Errorf("%s at %s exceeds %d bytes", rel, sha, maxContentBytes)
+		}
+		return b, err
 	})
 }
 

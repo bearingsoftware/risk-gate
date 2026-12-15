@@ -27,6 +27,9 @@ type Fake struct {
 	DiffText     string
 	DiffErr      error
 	Existing     []gh.CheckRunInfo
+	// Contents is keyed by "sha:path"; a missing key is a 404.
+	Contents    map[string][]byte
+	ContentsErr error
 
 	Removed []string
 	Added   []string
@@ -101,4 +104,15 @@ func (f *Fake) CheckRuns(_ context.Context, _, name string) ([]gh.CheckRunInfo, 
 		}
 	}
 	return out, nil
+}
+
+func (f *Fake) FileAt(_ context.Context, path, sha string) ([]byte, error) {
+	if f.ContentsErr != nil {
+		return nil, f.ContentsErr
+	}
+	b, ok := f.Contents[sha+":"+path]
+	if !ok {
+		return nil, &gh.StatusError{Method: "GET", Path: path, Status: 404}
+	}
+	return b, nil
 }

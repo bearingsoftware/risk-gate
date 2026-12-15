@@ -149,6 +149,7 @@
             "enum": [
               "tier2_path",
               "tier2_path_waived",
+              "workflow_minor_edit",
               "control_file",
               "sast_new_high",
               "dep_manifest_human",
@@ -517,6 +518,7 @@
                 "enum": [
                   "tier2_path",
                   "tier2_path_waived",
+                  "workflow_minor_edit",
                   "control_file",
                   "sast_new_high",
                   "dep_manifest_human",
