@@ -38,6 +38,12 @@ func TestWorkflowMinorOnly(t *testing.T) {
 		{"edited run body", wfBase, rep(wfBase, "go test ./...", "go test -race ./..."), true},
 		{"comment-only change", wfBase, "# hello\n" + rep(wfBase, "permissions:", "permissions: # least\n"), true},
 		{"step name change", wfBase, rep(wfBase, "name: unit", "name: tests"), true},
+		{"run change on step with if and plain env", stepWF("go test ./...", "if: always()", "GOFLAGS: -race"), stepWF("go test -v ./...", "if: always()", "GOFLAGS: -race"), true},
+		{"run change, step env secret", stepWF("a", "", "T: ${{ secrets.X }}"), stepWF("b", "", "T: ${{ secrets.X }}"), false},
+		{"run change, step github.token", stepWF("a", "", "GH_TOKEN: ${{ github.token }}"), stepWF("b", "", "GH_TOKEN: ${{ github.token }}"), false},
+		{"run change, job env secret", strings.Replace(stepWF("a", "", "K: v"), "    steps:", "    env:\n      S: ${{ secrets.X }}\n    steps:", 1), strings.Replace(stepWF("b", "", "K: v"), "    steps:", "    env:\n      S: ${{ secrets.X }}\n    steps:", 1), false},
+		{"run change, workflow env secret", "env:\n  S: ${{ secrets.X }}\n" + stepWF("a", "", "K: v"), "env:\n  S: ${{ secrets.X }}\n" + stepWF("b", "", "K: v"), false},
+		{"run change with expression", stepWF("a", "", "K: v"), stepWF("echo ${{ github.sha }}", "", "K: v"), false},
 		{"run with secrets", wfBase, wfBase + "      - run: echo ${{ secrets.X }}\n", false},
 		{"run with event field", wfBase, wfBase + "      - run: echo \"${{ github.event.pull_request.title }}\"\n", false},
 		{"plain step gains if", wfBase, rep(wfBase, "      - name: unit\n", "      - name: unit\n        if: always()\n"), false},
@@ -146,3 +152,11 @@ func rep(s, old, new string) string {
 func contains(s, sub string) bool { return strings.Contains(s, sub) }
 
 func replaceOnce(s, old, new string) string { return strings.Replace(s, old, new, 1) }
+
+func stepWF(run, extra, env string) string {
+	out := "on: push\njobs:\n  t:\n    runs-on: x\n    steps:\n      - name: s\n        run: " + run + "\n"
+	if extra != "" {
+		out += "        " + extra + "\n"
+	}
+	return out + "        env:\n          " + env + "\n"
+}

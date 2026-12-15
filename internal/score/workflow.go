@@ -45,11 +45,12 @@ func normaliseWorkflow(data []byte) (any, error) {
 		return nil, err
 	}
 	if m, ok := doc.(map[string]any); ok {
+		wfSecret := mentionsSecret(m["env"])
 		if jobs, ok := m["jobs"].(map[string]any); ok {
 			for _, j := range jobs {
 				if job, ok := j.(map[string]any); ok {
 					if steps, ok := job["steps"].([]any); ok {
-						job["steps"] = normaliseSteps(steps)
+						job["steps"] = normaliseSteps(steps, wfSecret || mentionsSecret(job["env"]))
 					}
 				}
 			}
@@ -58,7 +59,7 @@ func normaliseWorkflow(data []byte) (any, error) {
 	return doc, nil
 }
 
-func normaliseSteps(steps []any) []any {
+func normaliseSteps(steps []any, scopeSecret bool) []any {
 	out := []any{}
 	for _, s := range steps {
 		step, ok := s.(map[string]any)
@@ -70,6 +71,11 @@ func normaliseSteps(steps []any) []any {
 			continue
 		}
 		delete(step, "name")
+		// A changed run body is test-code risk unless a secret is in scope to exfiltrate.
+		if run, ok := step["run"].(string); ok && !scopeSecret && !strings.Contains(run, "${{") &&
+			!mentionsSecret(step["env"]) && !mentionsSecret(step["with"]) {
+			step["run"] = ""
+		}
 		if uses, _ := step["uses"].(string); strings.HasPrefix(uses, "jdx/mise-action@") {
 			if with, ok := step["with"].(map[string]any); ok {
 				delete(with, "version")
@@ -100,4 +106,16 @@ func isPlainRunStep(step map[string]any) bool {
 		}
 	}
 	return true
+}
+
+func mentionsSecret(v any) bool {
+	if v == nil {
+		return false
+	}
+	b, err := yaml.Marshal(v)
+	if err != nil {
+		return true
+	}
+	l := strings.ToLower(string(b))
+	return strings.Contains(l, "secrets.") || strings.Contains(l, "secrets[") || strings.Contains(l, "github.token")
 }
