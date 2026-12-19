@@ -52,9 +52,15 @@ jobs:
           sparse-checkout: .github/review-tiers.yml
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+      # Reusable workflow: the workspace is the caller's sparse checkout, so no caller mise.toml applies. The pin is
+      # written here, not read from a file.
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5
         with:
-          go-version: "1.27.5"
+          version: 2026.12.7
+          mise_toml: |
+            [tools]
+            go = "1.27.5"
+          install_args: go
           cache: false
       - name: Install risk-gate
         env:
@@ -92,9 +98,14 @@ jobs:
       - name: Evidence node
         if: steps.plan.outputs.source == 'compute'
         continue-on-error: true
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5
         with:
-          node-version: "24"
+          version: 2026.12.7
+          mise_toml: |
+            [tools]
+            node = "24.23.0"
+          install_args: node
+          cache: false
       # Only the install step holds a token. The package's transitive dependencies resolve from public npm
       # at run time (no lockfile yet), so --ignore-scripts keeps them from running code with that token, and the
       # token-bearing .npmrc is deleted before ctf runs in a step that has no token at all.
@@ -229,9 +240,15 @@ jobs:
           sparse-checkout: .github/review-tiers.yml
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+      # Reusable workflow: the workspace is the caller's sparse checkout, so no caller mise.toml applies. The pin is
+      # written here, not read from a file.
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5
         with:
-          go-version: "1.27.5"
+          version: 2026.12.7
+          mise_toml: |
+            [tools]
+            go = "1.27.5"
+          install_args: go
           cache: false
       - name: Install risk-gate
         env:
