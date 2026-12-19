@@ -70,7 +70,9 @@ jobs:
       - name: Evidence plan
         id: plan
         timeout-minutes: 2
-        run: '"$(go env GOPATH)/bin/risk-gate" evidence-plan --tiers .github/review-tiers.yml >> "$GITHUB_OUTPUT"'
+        run: |
+          gobin=$(go env GOBIN); gobin=${gobin:-$(go env GOPATH)/bin}
+          "$gobin/risk-gate" evidence-plan --tiers .github/review-tiers.yml >> "$GITHUB_OUTPUT"
       # source compute: base and head are read through git only, in a separate checkout. No PR dependency is
       # installed and no PR code runs; ctf evidence reads files from git objects.
       - name: Evidence checkout
@@ -200,13 +202,14 @@ jobs:
           EVIDENCE_ERROR: ${{ ((steps.install.outcome == 'failure' || steps.compute.outcome == 'failure') && 'compute_failed') || steps.wait.outputs.error || (steps.download.outcome == 'failure' && 'artifact_missing') || '' }}
         timeout-minutes: 5
         run: |
+          gobin=$(go env GOBIN); gobin=${gobin:-$(go env GOPATH)/bin}
           args=()
           if [[ "$EVIDENCE_SOURCE" == compute || "$EVIDENCE_SOURCE" == artifact ]]; then
             args+=(--evidence-source "$EVIDENCE_SOURCE")
             [[ "$EVIDENCE_APPLY" != true ]] || args+=(--evidence-apply)
             if [[ -n "$EVIDENCE_ERROR" ]]; then args+=(--evidence-error "$EVIDENCE_ERROR"); else args+=(--evidence-dir evidence); fi
           fi
-          "$(go env GOPATH)/bin/risk-gate" score \
+          "$gobin/risk-gate" score \
             --repo "$REPO" --pr "$PR" --mode "$MODE" --weights-version "$WEIGHTS_VERSION" \
             --tiers .github/review-tiers.yml --out risk-decision.json --publish --label "${args[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -265,7 +268,8 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          "$(go env GOPATH)/bin/risk-gate" classify \
+          gobin=$(go env GOBIN); gobin=${gobin:-$(go env GOPATH)/bin}
+          "$gobin/risk-gate" classify \
             --repo "$REPO" --pr "$PR" --decision risk-decision.json \
             --tiers .github/review-tiers.yml --out risk-ai.json --publish
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
