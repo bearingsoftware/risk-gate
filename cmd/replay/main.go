@@ -380,6 +380,8 @@ func runBase(c *client, spec repoSpec, cfg *tiers.Config, base string, ws []name
 			in.FirstTimeContributor = &first
 		}
 
+		in.WorkflowMinor = workflowMinor(c, spec.Name, det, in)
+
 		results := map[string]score.Result{}
 		for _, nw := range ws {
 			x := in
@@ -402,4 +404,33 @@ func runBase(c *client, spec repoSpec, cfg *tiers.Config, base string, ws []name
 		}
 	}
 	return scored, rows, nil
+}
+
+// workflowMinor mirrors run.workflowMinor at the PR's base and head SHAs. A missing SHA (an old
+// cached detail) or a failed fetch leaves the file out, so its floor stays.
+func workflowMinor(c *client, repo string, det prDetail, in score.Input) map[string]bool {
+	if in.FileListIncomplete || det.Base.SHA == "" || det.Head.SHA == "" {
+		return nil
+	}
+	var out map[string]bool
+	for _, f := range in.Files {
+		if !score.WorkflowMinorCandidate(f) {
+			continue
+		}
+		base, err := c.contentsAt(repo, f.Path, det.Base.SHA)
+		if err != nil {
+			continue
+		}
+		head, err := c.contentsAt(repo, f.Path, det.Head.SHA)
+		if err != nil {
+			continue
+		}
+		if ok, _ := score.WorkflowMinorOnly(base, head); ok {
+			if out == nil {
+				out = map[string]bool{}
+			}
+			out[f.Path] = true
+		}
+	}
+	return out
 }

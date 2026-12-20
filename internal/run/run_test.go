@@ -599,3 +599,37 @@ func TestReleaseWaiverChecksEveryCommit(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkflowMinorFailsClosed(t *testing.T) {
+	t.Parallel()
+	const wf = ".github/workflows/ci.yml"
+	baseSHA, headSHA := strings.Repeat("a", 40), strings.Repeat("b", 40)
+	tests := []struct {
+		name        string
+		contents    map[string][]byte
+		err         error
+		wantControl bool
+	}{
+		{"plain run edit", map[string][]byte{
+			baseSHA + ":" + wf: []byte("jobs:\n  t:\n    steps:\n      - run: go test ./...\n"),
+			headSHA + ":" + wf: []byte("jobs:\n  t:\n    steps:\n      - run: go test -race ./...\n"),
+		}, nil, false},
+		{"fetch error", nil, errors.New("boom"), true},
+		{"missing at head", map[string][]byte{baseSHA + ":" + wf: []byte("jobs: {}\n")}, nil, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := fake(nil, wf)
+			f.Contents, f.ContentsErr = tc.contents, tc.err
+			rec, err := run.Run(context.Background(), opts(t, "shadow", "opened"), f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			hasControl := slices.ContainsFunc(rec.Floors, func(fl decision.Floor) bool { return fl.Rule == "control_file" })
+			if hasControl != tc.wantControl {
+				t.Fatalf("control_file = %v, want %v (floors %+v)", hasControl, tc.wantControl, rec.Floors)
+			}
+		})
+	}
+}

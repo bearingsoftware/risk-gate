@@ -23,7 +23,7 @@ import (
 	"github.com/bearingsoftware/risk-gate/weights"
 )
 
-const ScorerVersion = "0.1.0"
+const ScorerVersion = "0.2.0"
 
 // GitHub is the slice of the GitHub API the scorer uses.
 type GitHub interface {
@@ -38,6 +38,7 @@ type GitHub interface {
 	HeadCommitDate(ctx context.Context, sha string) (time.Time, error)
 	LatestForcePush(ctx context.Context, n int) (time.Time, bool, error)
 	CreateCheckRun(ctx context.Context, cr gh.CheckRun) error
+	FileAt(ctx context.Context, path, sha string) ([]byte, error)
 }
 
 type Options struct {
@@ -117,6 +118,7 @@ func Run(ctx context.Context, o Options, g GitHub) (decision.Record, error) {
 	for _, f := range files {
 		in.Files = append(in.Files, score.File(f))
 	}
+	in.WorkflowMinor = workflowMinor(ctx, g, pr, in.Files, o.Log)
 	in.ReleaseCommitsVerified = releaseCommitsVerified(ctx, g, o.PR, pr, cfg, in.Files)
 	if err := optionalSignals(o, &in); err != nil {
 		return decision.Record{}, err
@@ -430,4 +432,39 @@ func Summary(r decision.Record, mode string) string {
 		fmt.Fprintf(&sb, "| Check | %s |\n", r.Check.Reason)
 	}
 	return sb.String()
+}
+
+// workflowMinor fetches base and head of each candidate workflow file. Any fetch error leaves the
+// file out of the map, so the scorer keeps its floor.
+func workflowMinor(ctx context.Context, g GitHub, pr gh.PullRequest, files []score.File, lg *log.Logger) map[string]bool {
+	if pr.ChangedFiles > len(files) {
+		return nil
+	}
+	var out map[string]bool
+	for _, f := range files {
+		if !score.WorkflowMinorCandidate(f) {
+			continue
+		}
+		base, err := g.FileAt(ctx, f.Path, pr.BaseSHA)
+		if err == nil {
+			var head []byte
+			if head, err = g.FileAt(ctx, f.Path, pr.HeadSHA); err == nil {
+				ok, reason := score.WorkflowMinorOnly(base, head)
+				if lg != nil {
+					lg.Printf("workflow %s: minor=%t (%s)", f.Path, ok, reason)
+				}
+				if ok {
+					if out == nil {
+						out = map[string]bool{}
+					}
+					out[f.Path] = true
+				}
+				continue
+			}
+		}
+		if lg != nil {
+			lg.Printf("workflow %s: contents fetch failed, keeping floor: %v", f.Path, err)
+		}
+	}
+	return out
 }
