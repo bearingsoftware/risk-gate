@@ -1,4 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["local>bearingsoftware/renovate-config"]
+  "extends": ["local>bearingsoftware/renovate-config"],
+  "packageRules": [
+    {
+      "description": "No automerge while the risk-gate trial runs: an update to a package the scoring uses could change a decision. Remove when the trial ends.",
+      "matchPackageNames": ["*"],
+      "automerge": false
+    }
+  ]
 }
