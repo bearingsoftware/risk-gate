@@ -12,7 +12,8 @@ never executes in the scoring job.
 
 ## Calling risk-gate
 
-Pin the reusable workflow to a commit SHA and pass the same SHA as `risk-gate-ref`:
+Pin the reusable workflow to a commit SHA and pass the same SHA as `risk-gate-ref`. A tag will not do, because the
+workflow refuses anything but a SHA; put the release version in the comment:
 
 ```yaml
 on:
@@ -26,7 +27,7 @@ jobs:
   risk-gate:
     if: github.event.pull_request.base.ref == 'main'
     permissions: {contents: read, pull-requests: write, checks: write}
-    uses: bearingsoftware/risk-gate/.github/workflows/risk-gate.yml@<sha> # main
+    uses: bearingsoftware/risk-gate/.github/workflows/risk-gate.yml@<sha> # v0.1.0
     with:
       risk-gate-ref: <sha>
       runs-on: '["ubuntu-latest"]'
@@ -76,6 +77,13 @@ pinned SHA to a version with evidence, the calling job must become:
 Once both are granted, a source that needs a permission the token still lacks (for example a `packages: read` that
 the org's package settings do not extend to this repo) fails its step; that is recorded as a skip and the gate
 carries on.
+
+## Releases
+
+[release-please](https://github.com/googleapis/release-please) runs on every push to `main` (or by hand with
+`workflow_dispatch`) and keeps a release pull request open with the next version and `CHANGELOG.md`, built from the
+Conventional Commit messages. Merging that pull request creates the tag and the GitHub release; the first is `v0.1.0`.
+It needs the `RELEASE_PLEASE_TOKEN` secret.
 
 `baseline/2026-11-10.json` is the frozen pre-trial baseline (90 days of merged PRs).
 
