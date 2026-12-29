@@ -18,7 +18,16 @@ jobs:
           cache: false
       - run: go vet ./...
       - run: go build ./...
-      - run: go test -race ./...
+      - run: go test -race -covermode=atomic -coverprofile=cover.out -coverpkg=./... ./...
+      - name: Coverage floor
+        run: |
+          go tool cover -func=cover.out | awk -v floor=71 '
+            $1 == "total:" { total = $3 + 0; seen = 1 }
+            END {
+              if (!seen) { print "no coverage total"; exit 1 }
+              printf "total coverage %.1f%%, floor %d%%\n", total, floor
+              if (total < floor) exit 1
+            }'
       - run: test -z "$(gofmt -l .)"
       - run: golangci-lint run
       - run: scripts/depguard.test.sh
