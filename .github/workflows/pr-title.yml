@@ -1,6 +1,6 @@
 name: PR title
 
-# Merge commits carry the PR title in their body, so it must name a type and a ticket scope.
+# PRs are rebase-merged: commit messages follow the same rule as the title, naming a type and a ticket scope.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
