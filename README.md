@@ -27,7 +27,7 @@ jobs:
   risk-gate:
     if: github.event.pull_request.base.ref == 'main'
     permissions: {contents: read, pull-requests: write, checks: write}
-    uses: bearingsoftware/risk-gate/.github/workflows/risk-gate.yml@<sha> # v0.1.0
+    uses: bearingsoftware/risk-gate/.github/workflows/risk-gate.yml@<sha> # vX.Y.Z
     with:
       risk-gate-ref: <sha>
       runs-on: '["ubuntu-latest"]'
@@ -82,7 +82,7 @@ carries on.
 
 [release-please](https://github.com/googleapis/release-please) runs on every push to `main` (or by hand with
 `workflow_dispatch`) and keeps a release pull request open with the next version and `CHANGELOG.md`, built from the
-Conventional Commit messages. Merging that pull request creates the tag and the GitHub release; the first is `v0.1.0`.
+Conventional Commit messages. Merging that pull request creates the tag and the GitHub release; the first will be `v0.1.0`.
 It needs the `RELEASE_PLEASE_TOKEN` secret.
 
 `baseline/2026-11-10.json` is the frozen pre-trial baseline (90 days of merged PRs).
