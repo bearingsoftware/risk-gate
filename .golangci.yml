@@ -1,4 +1,4 @@
-# Vendored from code-standards v1.4.1 (configs/golangci.yml), with this repo's exclusions.
+# Vendored from code-standards v1.4.1 (configs/golangci.yml), with this repo's import rules and exclusions.
 version: "2"
 
 linters:
@@ -13,8 +13,48 @@ linters:
     - nilerr        # returning nil after a non-nil err
     - rowserrcheck
     - sqlclosecheck
+    - depguard      # layer dependency rule (standards/architecture.md)
 
   settings:
+    # Rules for this repo's layout. scripts/depguard.test.sh proves each one fails a crossing import.
+    depguard:
+      rules:
+        decisions:
+          list-mode: lax
+          files: ["**/internal/{score,tiers,decision,sarif}/**", "!$test"]
+          deny:
+            - pkg: github.com/bearingsoftware/risk-gate/internal/gh$
+              desc: "score, tiers, decision and sarif stay free of I/O layers"
+            - pkg: github.com/bearingsoftware/risk-gate/internal/classify
+              desc: "score, tiers, decision and sarif stay free of I/O layers"
+            - pkg: github.com/bearingsoftware/risk-gate/internal/run
+              desc: "score, tiers, decision and sarif stay free of I/O layers"
+            - pkg: github.com/bearingsoftware/risk-gate/cmd
+              desc: "score, tiers, decision and sarif stay free of I/O layers"
+        gh:
+          list-mode: lax
+          files: ["**/internal/gh/**", "!$test"]
+          deny:
+            - pkg: github.com/bearingsoftware/risk-gate/internal
+              desc: "gh imports no other internal package"
+            - pkg: github.com/bearingsoftware/risk-gate/cmd
+              desc: "gh imports no other internal package"
+          allow:
+            - github.com/bearingsoftware/risk-gate/internal/gh$
+        classify:
+          list-mode: lax
+          files: ["**/internal/classify/**"]
+          deny:
+            - pkg: github.com/bearingsoftware/risk-gate/internal/run
+              desc: "classify never imports run"
+            - pkg: github.com/bearingsoftware/risk-gate/internal/gh$
+              desc: "classify never imports gh"
+        ghfake:
+          list-mode: lax
+          files: ["$all", "!$test"]
+          deny:
+            - pkg: github.com/bearingsoftware/risk-gate/internal/ghfake
+              desc: "ghfake is for tests only"
     revive:
       rules:
         - name: exported
