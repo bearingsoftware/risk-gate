@@ -1,0 +1,15 @@
+name: osv-scanner
+# Copied from code-standards f715f9d (a public repo cannot use it from there).
+description: Scan every tracked lockfile for known vulnerabilities.
+inputs:
+  exclude:
+    description: Lockfiles to leave out, one exact repo-relative path per line. Each must match.
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Scan lockfiles
+      shell: bash
+      env:
+        OSV_EXCLUDE: ${{ inputs.exclude }}
+      run: bash "$GITHUB_ACTION_PATH/scan.sh"
