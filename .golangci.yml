@@ -1,4 +1,4 @@
-# Vendored from code-standards v1.4.1 (configs/golangci.yml), with this repo's import rules and exclusions.
+# Vendored from code-standards v1.5.0 (configs/golangci.yml), with this repo's import rules and exclusions.
 version: "2"
 
 linters:
