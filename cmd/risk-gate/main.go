@@ -27,7 +27,7 @@ func main() {
 
 func execute(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: risk-gate score|classify|lint-tiers|evidence-plan [flags]")
+		_, _ = fmt.Fprintln(stderr, "usage: risk-gate score|classify|lint-tiers|evidence-plan [flags]")
 		return 2
 	}
 	var err error
@@ -41,11 +41,11 @@ func execute(args []string, stdout, stderr io.Writer, getenv func(string) string
 	case "evidence-plan":
 		err = evidencePlan(args[1:], stdout)
 	default:
-		fmt.Fprintf(stderr, "unknown command %q\n", args[0])
+		_, _ = fmt.Fprintf(stderr, "unknown command %q\n", args[0])
 		return 2
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "risk-gate:", err)
+		_, _ = fmt.Fprintln(stderr, "risk-gate:", err)
 		return 1
 	}
 	return 0
@@ -70,13 +70,13 @@ func lintTiers(args []string, stdout io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("opening CODEOWNERS: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	missing, err := cfg.MissingFromCodeowners(f)
 	if err != nil {
 		return err
 	}
 	for _, g := range missing {
-		fmt.Fprintf(stdout, "tier 2 glob %q has no identical CODEOWNERS pattern\n", g)
+		_, _ = fmt.Fprintf(stdout, "tier 2 glob %q has no identical CODEOWNERS pattern\n", g)
 	}
 	if len(missing) > 0 {
 		return fmt.Errorf("%d tier 2 glob(s) missing from CODEOWNERS", len(missing))
@@ -99,7 +99,7 @@ func evidencePlan(args []string, stdout io.Writer) error {
 		return err
 	}
 	for _, l := range cfg.Evidence.Plan() {
-		fmt.Fprintln(stdout, l)
+		_, _ = fmt.Fprintln(stdout, l)
 	}
 	return nil
 }
@@ -187,7 +187,7 @@ func score(args []string, stdout, stderr io.Writer, getenv func(string) string) 
 			return fmt.Errorf("writing decision: %w", err)
 		}
 	}
-	fmt.Fprintf(stdout, "tier %d (path %d, score %d, lane %s, conclusion %s)\n", rec.DetTier, rec.PathTier, rec.Score, rec.Lane, rec.Check.Conclusion)
+	_, _ = fmt.Fprintf(stdout, "tier %d (path %d, score %d, lane %s, conclusion %s)\n", rec.DetTier, rec.PathTier, rec.Score, rec.Lane, rec.Check.Conclusion)
 	return nil
 }
 
@@ -250,7 +250,7 @@ func classifyCmd(args []string, stdout, stderr io.Writer, getenv func(string) st
 	if rec.SkipReason != nil {
 		reason = *rec.SkipReason
 	}
-	fmt.Fprintf(stdout, "ai %s (skip reason %s)\n", rec.Status, reason)
+	_, _ = fmt.Fprintf(stdout, "ai %s (skip reason %s)\n", rec.Status, reason)
 	return nil
 }
 

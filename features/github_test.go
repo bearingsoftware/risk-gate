@@ -87,7 +87,7 @@ func (g *github) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch route := r.Method + " " + r.URL.Path; {
 	case route == "GET "+pull && strings.Contains(r.Header.Get("Accept"), "diff"):
-		fmt.Fprintln(w, "diff --git a/x b/x")
+		_, _ = fmt.Fprintln(w, "diff --git a/x b/x")
 	case route == "GET "+pull:
 		reply(w, g.pullRequest())
 	case route == "GET "+pull+"/files":
