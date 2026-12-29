@@ -8,6 +8,12 @@ mod=github.com/bearingsoftware/risk-gate
 work="$(mktemp -d)" || exit 1
 trap 'rm -rf "$work"' EXIT
 
+# The fixtures live outside the repo, where a mise shim finds no version, so take the pinned tools from here.
+if command -v mise >/dev/null; then
+  bins="$(cd "$repo" && mise bin-paths)" || exit 1
+  PATH="${bins//$'\n'/:}:$PATH"
+fi
+
 pkg() { # <tree> <file> [imported package]...
   local file="$work/$1/$2" p name
   name="$(basename "$(dirname "$file")")"
