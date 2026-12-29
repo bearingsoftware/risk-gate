@@ -7,8 +7,11 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
+	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/bearingsoftware/risk-gate/internal/classify"
@@ -154,6 +157,10 @@ func score(args []string, stdout, stderr io.Writer, getenv func(string) string) 
 	if token == "" {
 		return fmt.Errorf("GITHUB_TOKEN is not set")
 	}
+	client, err := githubClient(o.Repo, token, getenv)
+	if err != nil {
+		return err
+	}
 	o.RunID, _ = strconv.ParseInt(getenv("GITHUB_RUN_ID"), 10, 64)
 	o.RunAttempt, _ = strconv.Atoi(getenv("GITHUB_RUN_ATTEMPT"))
 	o.Event = getenv("GITHUB_EVENT_NAME")
@@ -167,7 +174,7 @@ func score(args []string, stdout, stderr io.Writer, getenv func(string) string) 
 	o.Now = time.Now
 	o.Log = log.New(stderr, "", 0)
 
-	rec, err := run.Run(context.Background(), o, gh.New(o.Repo, token))
+	rec, err := run.Run(context.Background(), o, client)
 	if err != nil {
 		return err
 	}
@@ -206,6 +213,10 @@ func classifyCmd(args []string, stdout, stderr io.Writer, getenv func(string) st
 	if key := getenv("ANTHROPIC_API_KEY"); key != "" {
 		o.API = classify.NewAnthropic(key)
 	}
+	client, err := githubClient(o.Repo, token, getenv)
+	if err != nil {
+		return err
+	}
 	o.RunID, _ = strconv.ParseInt(getenv("GITHUB_RUN_ID"), 10, 64)
 	o.RunAttempt, _ = strconv.Atoi(getenv("GITHUB_RUN_ATTEMPT"))
 	o.Event = getenv("GITHUB_EVENT_NAME")
@@ -228,7 +239,7 @@ func classifyCmd(args []string, stdout, stderr io.Writer, getenv func(string) st
 			return os.WriteFile(*out, append(b, '\n'), 0o644)
 		}
 	}
-	rec, err := run.Classify(context.Background(), o, gh.New(o.Repo, token))
+	rec, err := run.Classify(context.Background(), o, client)
 	if err != nil {
 		return err
 	}
@@ -241,6 +252,31 @@ func classifyCmd(args []string, stdout, stderr io.Writer, getenv func(string) st
 	}
 	fmt.Fprintf(stdout, "ai %s (skip reason %s)\n", rec.Status, reason)
 	return nil
+}
+
+// githubClient honours GITHUB_API_URL, which Actions sets. The token is sent there,
+// so plain http is accepted only for a loopback address.
+func githubClient(repo, token string, getenv func(string) string) (*gh.Client, error) {
+	c := gh.New(repo, token)
+	raw := getenv("GITHUB_API_URL")
+	if raw == "" {
+		return c, nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
+		(u.Scheme != "https" && (u.Scheme != "http" || !isLoopback(u.Hostname()))) {
+		return nil, fmt.Errorf("GITHUB_API_URL must be an https:// URL, or http:// on a loopback address")
+	}
+	c.BaseURL = strings.TrimRight(raw, "/")
+	return c, nil
+}
+
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func eventAction(p string) (string, error) {
