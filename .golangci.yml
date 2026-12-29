@@ -81,9 +81,6 @@ linters:
       - path: ^internal/tiers/evidence\.go$
         linters: [staticcheck]
         text: "^ST1005:" # the trailing ".." is the path element the message names
-      # cmd/risk-gate/main.go was owned by a parallel change when lint was added.
-      - path: ^cmd/risk-gate/main\.go$
-        linters: [errcheck]
       - path: ^cmd/risk-gate/main\.go$
         linters: [gosec]
         text: "^G30(4|6):" # event path is set by the runner; the decision files are meant to be readable
