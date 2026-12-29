@@ -1,7 +1,8 @@
 # risk-gate — agent & contributor guide
 
-Follows [`bearingsoftware/code-standards`](https://github.com/bearingsoftware/code-standards)
-(`standards/_cross-cutting.md`, `standards/go.md`). Jira: **FINCH** (epic FINCH-521).
+Follows [`bearingsoftware/code-standards`](https://github.com/bearingsoftware/code-standards),
+pinned to v1.4.1: the lint config is
+vendored from code-standards v1.4.1 (rules: `standards/_cross-cutting.md`, `standards/go.md`). Jira: **FINCH** (epic FINCH-521).
 
 - Go, stdlib first. `go test ./...` must pass with no network: GitHub is behind an interface, faked in tests.
 - `docs/contract.md` and `schema/decision.v1.json` are consumed by status-board. Changing them
