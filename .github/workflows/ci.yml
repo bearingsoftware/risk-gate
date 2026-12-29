@@ -14,9 +14,10 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5
         with:
           version: 2026.12.7
-          install_args: go
+          install_args: go golangci-lint
           cache: false
       - run: go vet ./...
       - run: go build ./...
       - run: go test -race ./...
       - run: test -z "$(gofmt -l .)"
+      - run: golangci-lint run

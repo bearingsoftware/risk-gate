@@ -216,11 +216,11 @@ func cachedBytes(file string, fill func() ([]byte, error)) ([]byte, error) {
 }
 
 func writeAtomic(file string, b []byte) error {
-	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
 		return fmt.Errorf("creating cache dir: %w", err)
 	}
 	tmp := file + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return fmt.Errorf("writing cache %s: %w", file, err)
 	}
 	if err := os.Rename(tmp, file); err != nil {
