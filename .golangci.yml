@@ -1,0 +1,54 @@
+# Vendored from code-standards v1.4.1 (configs/golangci.yml), with this repo's exclusions.
+version: "2"
+
+linters:
+  # standard = errcheck, govet, ineffassign, staticcheck, unused.
+  default: standard
+  enable:
+    - revive        # golint successor
+    - gosec         # security
+    - bodyclose     # unclosed HTTP bodies
+    - contextcheck  # context propagation
+    - errorlint     # errors.Is/As + %w
+    - nilerr        # returning nil after a non-nil err
+    - rowserrcheck
+    - sqlclosecheck
+
+  settings:
+    revive:
+      rules:
+        - name: exported
+          disabled: true
+        - name: package-comments
+          disabled: true
+        - name: context-as-argument
+        - name: error-return
+
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - gosec       # test fixtures trip security heuristics
+      - path: ^cmd/replay/fetch\.go$
+        linters: [gosec]
+        text: "^G204:"   # fixed `gh api` binary, no shell; the operator supplies the path
+      - path: ^cmd/replay/(fetch|main)\.go$
+        linters: [gosec]
+        text: "^G304:"   # offline tool reading the cache and weights files its operator names
+      - path: ^internal/(run/(run|evidence)|sarif/sarif)\.go$
+        linters: [gosec]
+        text: "^G304:"   # paths come from CLI flags set by the workflow, not from PR content
+      - path: ^internal/tiers/evidence\.go$
+        linters: [staticcheck]
+        text: "^ST1005:" # the trailing ".." is the path element the message names
+      # cmd/risk-gate/main.go was owned by a parallel change when lint was added.
+      - path: ^cmd/risk-gate/main\.go$
+        linters: [errcheck]
+      - path: ^cmd/risk-gate/main\.go$
+        linters: [gosec]
+        text: "^G30(4|6):" # event path is set by the runner; the decision files are meant to be readable
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

@@ -205,7 +205,7 @@ func run(args []string, stdout io.Writer) error {
 		out.Repos[spec.Name] = ro
 		out.Rows = append(out.Rows, rows.rows...)
 		for _, nw := range ws {
-			fmt.Fprintf(stdout, "%s %s: human tier2 %.1f%% of %d\n", spec.Name, nw.Name,
+			_, _ = fmt.Fprintf(stdout, "%s %s: human tier2 %.1f%% of %d\n", spec.Name, nw.Name,
 				humanTier2Pct(ro.Weights[nw.Name]), laneCount(ro.Weights[nw.Name], "human"))
 		}
 	}
@@ -215,10 +215,10 @@ func run(args []string, stdout io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("encoding output: %w", err)
 	}
-	if err := os.WriteFile(*outPath, append(buf, '\n'), 0o644); err != nil {
+	if err := os.WriteFile(*outPath, append(buf, '\n'), 0o600); err != nil {
 		return fmt.Errorf("writing output: %w", err)
 	}
-	fmt.Fprintf(stdout, "api calls this run: %d; wrote %s\n", out.APICalls, *outPath)
+	_, _ = fmt.Fprintf(stdout, "api calls this run: %d; wrote %s\n", out.APICalls, *outPath)
 	return nil
 }
 

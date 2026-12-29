@@ -27,23 +27,6 @@ const (
 	sha40b = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 )
 
-const goldenTiers = `version: 1
-owner: "@chattersley"
-default_tier: 1
-tiers:
-  2:
-    paths: ["backend/internal/auth/**", ".github/workflows/**"]
-  0:
-    paths: ["**/*.md", "docs/**", "**/package.json", "**/package-lock.json"]
-    bot_authors: ["renovate[bot]"]
-    bot_conditions: {update_type: patch}
-release:
-  heads: ["develop", "release-please--*"]
-attestation:
-  label: tier2-self-reviewed
-  permitted: ["chattersley"]
-`
-
 const goldenTiersRecordedOnly = `version: 1
 owner: "@chattersley"
 default_tier: 1
@@ -270,7 +253,7 @@ func validateAgainstSchema(t *testing.T, b []byte) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	doc, err := jsonschema.UnmarshalJSON(f)
 	if err != nil {
 		t.Fatal(err)

@@ -177,7 +177,7 @@ func newAPI(t *testing.T, r reply, seen func(*http.Request, map[string]any)) API
 		w.Header().Set("Content-Type", "application/json")
 		if r.status != 0 {
 			w.WriteHeader(r.status)
-			fmt.Fprint(w, r.raw)
+			_, _ = fmt.Fprint(w, r.raw)
 			return
 		}
 		model := r.model
@@ -194,7 +194,7 @@ func newAPI(t *testing.T, r reply, seen func(*http.Request, map[string]any)) API
 			"stop_reason": stop,
 			"usage":       map[string]any{"input_tokens": 1000, "output_tokens": 100, "cache_read_input_tokens": 500, "cache_creation_input_tokens": 200},
 		})
-		w.Write(out)
+		_, _ = w.Write(out)
 	}))
 	t.Cleanup(srv.Close)
 	return NewAnthropic("test-key", option.WithBaseURL(srv.URL), option.WithMaxRetries(0))

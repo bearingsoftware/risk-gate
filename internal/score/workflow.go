@@ -184,7 +184,7 @@ func hasCredentials(v any, explicitPerms bool) bool {
 	}
 	user, ok1 := c["username"].(string)
 	pass, ok2 := c["password"].(string)
-	if !ok1 || !ok2 || !(actorExpr.MatchString(user) || !strings.Contains(user, "${{")) {
+	if !ok1 || !ok2 || (!actorExpr.MatchString(user) && strings.Contains(user, "${{")) {
 		return true
 	}
 	return !tokenExpr.MatchString(pass)

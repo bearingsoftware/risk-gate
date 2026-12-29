@@ -52,7 +52,7 @@ func TestFilesPaginates(t *testing.T) {
 		for i := range n {
 			fs = append(fs, map[string]any{"filename": fmt.Sprintf("p%s-%d", page, i), "status": "modified", "additions": 1, "deletions": 2, "previous_filename": "old"})
 		}
-		json.NewEncoder(w).Encode(fs)
+		_ = json.NewEncoder(w).Encode(fs)
 	})
 	files, err := c.Files(context.Background(), 9)
 	if err != nil {
@@ -75,7 +75,7 @@ func TestFilesStopsAtGitHubCap(t *testing.T) {
 		for i := 0; i < 100; i++ {
 			fs = append(fs, map[string]any{"filename": fmt.Sprint(calls, "-", i)})
 		}
-		json.NewEncoder(w).Encode(fs)
+		_ = json.NewEncoder(w).Encode(fs)
 	})
 	files, err := c.Files(context.Background(), 1)
 	if err != nil {
@@ -89,7 +89,7 @@ func TestFilesStopsAtGitHubCap(t *testing.T) {
 func TestPullRequestBot(t *testing.T) {
 	t.Parallel()
 	c, _ := newClient(t, func(w http.ResponseWriter, r *http.Request) {
-		io.WriteString(w, `{"number":4,"title":"t","body":"b","labels":[{"name":"bug"}],"user":{"login":"renovate[bot]","type":"Bot"},
+		_, _ = io.WriteString(w, `{"number":4,"title":"t","body":"b","labels":[{"name":"bug"}],"user":{"login":"renovate[bot]","type":"Bot"},
 		"base":{"ref":"main","sha":"s1"},"head":{"ref":"h","sha":"s2"},"changed_files":3}`)
 	})
 	pr, err := c.PullRequest(context.Background(), 4)
@@ -106,7 +106,7 @@ func TestRemoveLabel(t *testing.T) {
 	status := http.StatusOK
 	c, rec := newClient(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
-		io.WriteString(w, "[]")
+		_, _ = io.WriteString(w, "[]")
 	})
 	if err := c.RemoveLabel(context.Background(), 5, "tier2 self/reviewed"); err != nil {
 		t.Fatal(err)
@@ -127,7 +127,7 @@ func TestRemoveLabel(t *testing.T) {
 func TestLatestLabelEvent(t *testing.T) {
 	t.Parallel()
 	c, _ := newClient(t, func(w http.ResponseWriter, r *http.Request) {
-		io.WriteString(w, `[
+		_, _ = io.WriteString(w, `[
 		 {"event":"labeled","created_at":"2027-01-05T09:00:00Z","actor":{"login":"old"},"label":{"name":"L"}},
 		 {"event":"labeled","created_at":"2027-01-05T10:00:00Z","actor":{"login":"newest"},"label":{"name":"L"}},
 		 {"event":"labeled","created_at":"2027-01-05T11:00:00Z","actor":{"login":"other"},"label":{"name":"M"}},
@@ -157,7 +157,7 @@ func TestAuthorCommits(t *testing.T) {
 		for i := 0; i < n; i++ {
 			cs = append(cs, map[string]string{"sha": "x"})
 		}
-		json.NewEncoder(w).Encode(cs)
+		_ = json.NewEncoder(w).Encode(cs)
 	})
 	since := time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC)
 	n, err := c.AuthorCommits(context.Background(), "alice", "main", since, 1000)
@@ -181,9 +181,9 @@ func TestRecentMergedPRs(t *testing.T) {
 	c, rec := newClient(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/repos/o/r/pulls/") && strings.HasSuffix(r.URL.Path, "/files"):
-			json.NewEncoder(w).Encode([]map[string]string{{"filename": "a.go"}, {"filename": r.URL.Path}})
+			_ = json.NewEncoder(w).Encode([]map[string]string{{"filename": "a.go"}, {"filename": r.URL.Path}})
 		default:
-			json.NewEncoder(w).Encode([]map[string]any{
+			_ = json.NewEncoder(w).Encode([]map[string]any{
 				{"number": 1, "merged_at": now.Add(-time.Hour)},
 				{"number": 2, "merged_at": nil},
 				{"number": 3, "merged_at": now.Add(-90 * 24 * time.Hour)},
@@ -221,7 +221,7 @@ func TestCreateCheckRunBody(t *testing.T) {
 			t.Error(err)
 		}
 		w.WriteHeader(http.StatusCreated)
-		io.WriteString(w, "{}")
+		_, _ = io.WriteString(w, "{}")
 	})
 	err := c.CreateCheckRun(context.Background(), CheckRun{
 		Name: "risk-gate", HeadSHA: "abc", Conclusion: "success", Title: "T", Summary: "S", Text: "<!-- m -->\n```json\n{}\n```\n",
@@ -278,7 +278,7 @@ func TestRetries(t *testing.T) {
 				w.WriteHeader(503)
 				return
 			}
-			io.WriteString(w, "{}")
+			_, _ = io.WriteString(w, "{}")
 		}, false, 2, []time.Duration{time.Second}},
 		{"500 forever stops at three", func(w http.ResponseWriter, call int) { w.WriteHeader(500) }, true, 3, []time.Duration{time.Second, 2 * time.Second}},
 		{"429 honours Retry-After", func(w http.ResponseWriter, call int) {
@@ -287,7 +287,7 @@ func TestRetries(t *testing.T) {
 				w.WriteHeader(429)
 				return
 			}
-			io.WriteString(w, "{}")
+			_, _ = io.WriteString(w, "{}")
 		}, false, 2, []time.Duration{7 * time.Second}},
 		{"secondary rate limit 403", func(w http.ResponseWriter, call int) {
 			if call == 1 {
@@ -295,7 +295,7 @@ func TestRetries(t *testing.T) {
 				w.WriteHeader(403)
 				return
 			}
-			io.WriteString(w, "{}")
+			_, _ = io.WriteString(w, "{}")
 		}, false, 2, []time.Duration{3 * time.Second}},
 		{"retry-after is capped", func(w http.ResponseWriter, call int) {
 			if call == 1 {
@@ -303,7 +303,7 @@ func TestRetries(t *testing.T) {
 				w.WriteHeader(429)
 				return
 			}
-			io.WriteString(w, "{}")
+			_, _ = io.WriteString(w, "{}")
 		}, false, 2, []time.Duration{maxRetryWait}},
 		{"plain 403 is final", func(w http.ResponseWriter, call int) { w.WriteHeader(403) }, true, 1, nil},
 		{"404 is final", func(w http.ResponseWriter, call int) { w.WriteHeader(404) }, true, 1, nil},
@@ -335,11 +335,11 @@ func TestRetriesNetworkErrorsAndResendsBody(t *testing.T) {
 		if n == 1 {
 			hj, _ := w.(http.Hijacker)
 			conn, _, _ := hj.Hijack()
-			conn.Close()
+			_ = conn.Close()
 			return
 		}
 		w.WriteHeader(201)
-		io.WriteString(w, "{}")
+		_, _ = io.WriteString(w, "{}")
 	})
 	if err := c.CreateCheckRun(context.Background(), CheckRun{Name: "risk-gate", HeadSHA: "abc", Conclusion: "success"}); err != nil {
 		t.Fatal(err)
@@ -353,10 +353,10 @@ func TestHeadCommitDateAndForcePush(t *testing.T) {
 	t.Parallel()
 	c, _ := newClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/repos/o/r/commits/") {
-			io.WriteString(w, `{"commit":{"committer":{"date":"2026-11-24T08:00:00Z"}}}`)
+			_, _ = io.WriteString(w, `{"commit":{"committer":{"date":"2026-11-24T08:00:00Z"}}}`)
 			return
 		}
-		io.WriteString(w, `[{"event":"head_ref_force_pushed","created_at":"2026-11-24T07:00:00Z"},
+		_, _ = io.WriteString(w, `[{"event":"head_ref_force_pushed","created_at":"2026-11-24T07:00:00Z"},
 		 {"event":"head_ref_force_pushed","created_at":"2026-11-24T09:00:00Z"},{"event":"labeled","created_at":"2026-11-24T10:00:00Z"}]`)
 	})
 	d, err := c.HeadCommitDate(context.Background(), "abc")
@@ -408,7 +408,7 @@ func TestAddLabel(t *testing.T) {
 	c, rec := newClient(t, func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		body = string(b)
-		io.WriteString(w, "[]")
+		_, _ = io.WriteString(w, "[]")
 	})
 	if err := c.AddLabel(context.Background(), 5, "risk:tier-1"); err != nil {
 		t.Fatal(err)
@@ -429,7 +429,7 @@ func TestPullRequestFork(t *testing.T) {
 		"deleted fork": {`{"ref":"a","sha":"s","repo":null}`, true},
 	} {
 		c, _ := newClient(t, func(w http.ResponseWriter, r *http.Request) {
-			io.WriteString(w, `{"number":1,"user":{"login":"a"},"base":{"ref":"main","sha":"b","repo":{"full_name":"o/r"}},"head":`+tc.head+`}`)
+			_, _ = io.WriteString(w, `{"number":1,"user":{"login":"a"},"base":{"ref":"main","sha":"b","repo":{"full_name":"o/r"}},"head":`+tc.head+`}`)
 		})
 		pr, err := c.PullRequest(context.Background(), 1)
 		if err != nil || pr.Fork != tc.want {
@@ -444,7 +444,7 @@ func TestDiffAsksForTheDiffMediaType(t *testing.T) {
 		if r.Header.Get("Accept") != "application/vnd.github.diff" {
 			t.Errorf("accept = %q", r.Header.Get("Accept"))
 		}
-		io.WriteString(w, "diff --git a/x b/x\n+y\n")
+		_, _ = io.WriteString(w, "diff --git a/x b/x\n+y\n")
 	})
 	got, err := c.Diff(context.Background(), 7)
 	if err != nil || got != "diff --git a/x b/x\n+y\n" {
@@ -458,7 +458,7 @@ func TestDiffAsksForTheDiffMediaType(t *testing.T) {
 func TestDiffIsBounded(t *testing.T) {
 	t.Parallel()
 	c, _ := newClient(t, func(w http.ResponseWriter, r *http.Request) {
-		io.WriteString(w, strings.Repeat("x", maxDiffBytes+500))
+		_, _ = io.WriteString(w, strings.Repeat("x", maxDiffBytes+500))
 	})
 	got, err := c.Diff(context.Background(), 7)
 	if err != nil || len(got) != maxDiffBytes {
@@ -481,7 +481,7 @@ func TestCheckRunsPaginatesAndKeepsSuperseded(t *testing.T) {
 		for i := range runs {
 			runs[i] = map[string]any{"name": "risk-gate-ai", "app": map[string]string{"slug": "github-actions"}, "output": map[string]string{"text": fmt.Sprintf("t%d", i)}}
 		}
-		json.NewEncoder(w).Encode(map[string]any{"check_runs": runs})
+		_ = json.NewEncoder(w).Encode(map[string]any{"check_runs": runs})
 	})
 	got, err := c.CheckRuns(context.Background(), "abc", "risk-gate-ai")
 	if err != nil || len(got) != 101 || got[0].AppSlug != "github-actions" || got[0].Text != "t0" {

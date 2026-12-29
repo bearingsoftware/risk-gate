@@ -181,7 +181,7 @@ func (c *Client) doAccept(ctx context.Context, method, p, accept string, body an
 			lastErr = fmt.Errorf("github %s %s: %w", method, p, err)
 			wait = time.Duration(1<<attempt) * time.Second
 		case resp.StatusCode >= 200 && resp.StatusCode <= 299:
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			if decode == nil {
 				return nil
 			}
@@ -190,7 +190,7 @@ func (c *Client) doAccept(ctx context.Context, method, p, accept string, body an
 			}
 			return nil
 		default:
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			lastErr = &StatusError{Method: method, Path: p, Status: resp.StatusCode}
 			d, retry := retryDelay(resp, attempt)
 			if !retry {
