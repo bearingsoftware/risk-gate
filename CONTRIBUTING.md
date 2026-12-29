@@ -58,3 +58,8 @@ A change that alters a decision makes results before and after it incomparable, 
 - [Conventional Commits](https://www.conventionalcommits.org) with the ticket as scope: `fix(FINCH-123): ...`.
 - Branch from `main` and open a pull request. CI must pass.
 - Rebase-merge. Never squash: the sequence of commits is part of the record.
+
+## Releases
+
+release-please keeps a release pull request open with the next version and the changelog. Merging it creates the
+`vX.Y.Z` tag and the GitHub release. Callers pin the release's commit SHA and name the version in a comment.
