@@ -1,0 +1,25 @@
+name: PR title
+
+# Merge commits carry the PR title in their body, so it must name a type and a ticket scope.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: amannn/action-semantic-pull-request@b0fd9c20aede61f407aa35cbbc880859a51ceac5 # v6.1.5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          requireScope: true
+          # Matched against the scope. deps is Renovate's; main is release-please's.
+          scopes: |
+            ^[A-Z]+-\d+$
+            deps
+            main
