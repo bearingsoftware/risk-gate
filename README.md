@@ -13,7 +13,7 @@ never executes in the scoring job.
 ## Calling risk-gate
 
 Pin the reusable workflow to a commit SHA and pass the same SHA as `risk-gate-ref`. A tag will not do, because the
-workflow refuses anything but a SHA; put the release version in the comment:
+workflow refuses anything but a SHA. Keep the `# main` comment: Renovate moves both SHAs together by it.
 
 ```yaml
 on:
@@ -27,7 +27,7 @@ jobs:
   risk-gate:
     if: github.event.pull_request.base.ref == 'main'
     permissions: {contents: read, pull-requests: write, checks: write}
-    uses: bearingsoftware/risk-gate/.github/workflows/risk-gate.yml@<sha> # vX.Y.Z
+    uses: bearingsoftware/risk-gate/.github/workflows/risk-gate.yml@<sha> # main
     with:
       risk-gate-ref: <sha>
       runs-on: '["ubuntu-latest"]'
@@ -78,13 +78,15 @@ Once both are granted, a source that needs a permission the token still lacks (f
 the org's package settings do not extend to this repo) fails its step; that is recorded as a skip and the gate
 carries on.
 
+## Background
+
+`baseline/2026-11-10.json` is the frozen pre-trial baseline (90 days of merged PRs).
+
+Plan: https://chattersley.atlassian.net/wiki/spaces/FINCH/pages/2245558281
+
 ## Releases
 
 [release-please](https://github.com/googleapis/release-please) runs on every push to `main` (or by hand with
 `workflow_dispatch`) and keeps a release pull request open with the next version and `CHANGELOG.md`, built from the
 Conventional Commit messages. Merging that pull request creates the tag and the GitHub release; the first will be `v0.1.0`.
 It needs the `RELEASE_PLEASE_TOKEN` secret.
-
-`baseline/2026-11-10.json` is the frozen pre-trial baseline (90 days of merged PRs).
-
-Plan: https://chattersley.atlassian.net/wiki/spaces/FINCH/pages/2245558281

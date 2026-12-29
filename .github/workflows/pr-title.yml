@@ -1,6 +1,6 @@
 name: PR title
 
-# PRs are rebase-merged: commit messages follow the same rule as the title, naming a type and a ticket scope.
+# PRs are rebase-merged: commit messages need the same form, but only the title is checked here.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]

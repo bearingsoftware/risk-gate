@@ -62,4 +62,4 @@ A change that alters a decision makes results before and after it incomparable, 
 ## Releases
 
 release-please keeps a release pull request open with the next version and the changelog. Merging it creates the
-`vX.Y.Z` tag and the GitHub release. Callers pin the release's commit SHA and name the version in a comment.
+`vX.Y.Z` tag and the GitHub release. Callers pin a commit SHA, not a tag (see the README).
