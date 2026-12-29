@@ -48,7 +48,8 @@ A change that alters a decision makes results before and after it incomparable, 
 
 - do not change `weights/`, `prompts/`, `schema/`, `testdata/`, `baseline/` or `docs/contract.md`;
 - do not change behaviour in `internal/score`, `internal/tiers` or `internal/decision`;
-- never change a fixture or golden file to make a test pass.
+- never change a fixture or golden file to make a test pass;
+- merge dependency updates by hand: Renovate's automerge is off here.
 
 `.github/workflows/risk-gate.yml` is called by other repositories. Changing it needs the maintainer's agreement.
 
