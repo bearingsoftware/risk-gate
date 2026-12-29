@@ -245,8 +245,11 @@ func (w *world) noTier() error {
 	if strings.Contains(w.stdout, "tier ") {
 		return fmt.Errorf("stdout reports a tier: %q", w.stdout)
 	}
-	if _, err := os.Stat(w.path("decision.json")); !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("a decision was written (stat: %v)", err)
+	switch _, err := os.Stat(w.path("decision.json")); {
+	case err == nil:
+		return errors.New("a decision was written")
+	case !errors.Is(err, os.ErrNotExist):
+		return fmt.Errorf("looking for a decision: %w", err)
 	}
 	return w.nothingWritten()
 }
